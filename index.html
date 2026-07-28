@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tajná Šifrovačka</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            margin: 0;
+            padding: 15px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        h2 { text-align: center; color: #4caf50; margin-top: 10px; margin-bottom: 20px; }
+        label { font-weight: bold; display: block; margin-top: 15px; margin-bottom: 5px; color: #bbb; }
+        input[type="password"], textarea, select {
+            width: 100%;
+            background-color: #1e1e1e;
+            color: #fff;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 16px;
+        }
+        input[type="password"]:focus, textarea:focus, select:focus {
+            border-color: #4caf50;
+            outline: none;
+        }
+        textarea {
+            height: 110px;
+            resize: vertical;
+        }
+        select, button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 8px;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        select { background-color: #2a2a2a; color: #fff; border: 1px solid #444; }
+        .btn-copy { background-color: #008cba; color: white; }
+        .btn-swap { background-color: #444; color: white; }
+        button:active { opacity: 0.8; }
+        .pin-box {
+            background-color: #1a1a1a;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px dashed #4caf50;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🔒 Tajná Dvojitá Šifra</h2>
+
+    <div class="pin-box">
+        <label for="pinCode" style="margin-top:0; color:#4caf50;">PIN Kód pro přístup:</label>
+        <input type="password" id="pinCode" placeholder="Vlož PIN..." oninput="processText()">
+    </div>
+
+    <label for="mode">Režim:</label>
+    <select id="mode" onchange="processText()">
+        <option value="encrypt">🔒 Šifrovat (1 ➔ 2)</option>
+        <option value="decrypt">🔓 Dešifrovat (2 ➔ 1)</option>
+    </select>
+
+    <label for="inputText">Vstupní text:</label>
+    <textarea id="inputText" placeholder="Zadej text..." oninput="processText()"></textarea>
+
+    <button class="btn-swap" onclick="swapText()">⇄ Přehodit výstup do vstupu</button>
+
+    <label for="outputText">Výsledek:</label>
+    <textarea id="outputText" readonly placeholder="Zde se zobrazí výsledek..."></textarea>
+    
+    <button class="btn-copy" onclick="copyResult()">📋 Zkopírovat výsledek</button>
+</div>
+
+<script>
+    const CORRECT_PIN = "3103"; // Nové heslo
+    const SHIFT_OFFSET = 396;    // Posun o 396
+
+    function cipherAtbash(char) {
+        const code = char.charCodeAt(0);
+        if (code >= 65 && code <= 90) return String.fromCharCode(90 - (code - 65));
+        if (code >= 97 && code <= 122) return String.fromCharCode(122 - (code - 97));
+        return char;
+    }
+
+    function cipherCaesar(char, shift) {
+        const code = char.charCodeAt(0);
+        if (code >= 65 && code <= 90) {
+            let normalizedShift = (shift % 26 + 26) % 26;
+            return String.fromCharCode((code - 65 + normalizedShift) % 26 + 65);
+        }
+        if (code >= 97 && code <= 122) {
+            let normalizedShift = (shift % 26 + 26) % 26;
+            return String.fromCharCode((code - 97 + normalizedShift) % 26 + 97);
+        }
+        return char;
+    }
+
+    function getRandomChar(char, seed) {
+        const code = char.charCodeAt(0);
+        if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+            const isUpper = code >= 65 && code <= 90;
+            const base = isUpper ? 65 : 97;
+            const fakeShift = (seed * 7 + 13) % 26;
+            return String.fromCharCode((code - base + fakeShift) % 26 + base);
+        }
+        return char;
+    }
+
+    function processText() {
+        const pin = document.getElementById("pinCode").value;
+        const text = document.getElementById("inputText").value;
+        const mode = document.getElementById("mode").value;
+        
+        if (!text) {
+            document.getElementById("outputText").value = "";
+            return;
+        }
+
+        let result = "";
+
+        // Pokud PIN nesouhlasí s 3103 -> generuje se falešný text
+        if (pin !== CORRECT_PIN) {
+            let fakeSeed = 0;
+            for (let i = 0; i < pin.length; i++) {
+                fakeSeed += pin.charCodeAt(i);
+            }
+            for (let i = 0; i < text.length; i++) {
+                result += getRandomChar(text[i], fakeSeed + i);
+            }
+            document.getElementById("outputText").value = result;
+            return;
+        }
+
+        // Správný PIN (3103) -> reálné šifrování
+        if (mode === "encrypt") {
+            for (let char of text) {
+                let step1 = cipherAtbash(char);
+                let step2 = cipherCaesar(step1, -SHIFT_OFFSET);
+                result += step2;
+            }
+        } else {
+            for (let char of text) {
+                let step1 = cipherCaesar(char, SHIFT_OFFSET);
+                let step2 = cipherAtbash(step1);
+                result += step2;
+            }
+        }
+
+        document.getElementById("outputText").value = result;
+    }
+
+    function copyResult() {
+        const output = document.getElementById("outputText");
+        if (!output.value) return;
+        navigator.clipboard.writeText(output.value);
+    }
+
+    function swapText() {
+        const output = document.getElementById("outputText").value;
+        document.getElementById("inputText").value = output;
+        processText();
+    }
+</script>
+
+</body>
+</html>
